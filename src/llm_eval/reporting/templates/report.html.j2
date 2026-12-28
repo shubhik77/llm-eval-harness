@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Eval Report — {{ run.run_id }}</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #273449;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: #334155;
+      --pass: #10b981;
+      --fail: #ef4444;
+      --warn: #f59e0b;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 6px 0; font-size: 1.65rem; }
+    h2 { margin: 28px 0 12px 0; font-size: 1.2rem; color: var(--accent); }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.04em;
+    }
+    .badge-pass { background: rgba(16, 185, 129, 0.18); color: var(--pass); border: 1px solid var(--pass); }
+    .badge-fail { background: rgba(239, 68, 68, 0.18); color: var(--fail); border: 1px solid var(--fail); }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .card-value { font-size: 1.45rem; font-weight: 700; margin-top: 6px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th { background: var(--surface-alt); color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    code {
+      background: rgba(148, 163, 184, 0.14);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.86rem;
+    }
+    .pos { color: var(--pass); font-weight: 600; }
+    .neg { color: var(--fail); font-weight: 600; }
+    .neu { color: var(--muted); }
+    .bar-bg { width: 120px; height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+    .failure-card {
+      background: var(--surface);
+      border-left: 4px solid var(--fail);
+      border-top: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .violation-box {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid var(--fail);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    footer { margin-top: 32px; color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--border); padding-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>LLM Evaluation Report</h1>
+        <div class="meta">
+          Run <code>{{ run.run_id }}</code> &middot; Target <code>{{ run.target_name }}</code> &middot;
+          Dataset <code>{{ run.dataset_name }}</code> v{{ run.dataset_version }} (<code>{{ run.dataset_fingerprint[:12] }}</code>) &middot;
+          Suite <code>{{ run.suite }}</code>
+        </div>
+      </div>
+      {% if verdict %}
+      <div>
+        <span class="badge {% if verdict.status.value == 'PASS' %}badge-pass{% else %}badge-fail{% endif %}">
+          GATE {{ verdict.status.value }}
+        </span>
+      </div>
+      {% endif %}
+    </header>
+
+    {% if verdict and verdict.violations %}
+    <div class="violation-box">
+      <strong>CI/CD Gate Policy Violations ({{ verdict.policy_name }})</strong>
+      <ul>
+        {% for v in verdict.violations %}
+        <li><code>{{ v.metric }}</code> ({{ v.rule_type }}): {{ v.message }} [expected {{ v.expected }}, actual {{ v.actual }}]</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">Pass Rate</div>
+        <div class="card-value {% if run.summary.pass_rate >= 0.8 %}pos{% else %}neg{% endif %}">
+          {{ "%.1f"|format(run.summary.pass_rate * 100) }}%
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Cases Passed</div>
+        <div class="card-value">{{ run.summary.passed_cases }} / {{ run.summary.total_cases }}</div>
+      </div>
+      <div class="card">
+        <div class="card-label">p50 / p95 Latency</div>
+        <div class="card-value">{{ "%.0f"|format(run.summary.p50_latency_ms) }} / {{ "%.0f"|format(run.summary.p95_latency_ms) }} ms</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Total Cost</div>
+        <div class="card-value">${{ "%.4f"|format(run.summary.total_cost_usd) }}</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Total Tokens</div>
+        <div class="card-value">{{ run.summary.total_tokens }}</div>
+      </div>
+    </div>
+
+    <h2>Metric Summary</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Mean Score</th>
+          <th>Pass Rate</th>
+          <th>Distribution</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for metric, mean_val in run.summary.metric_means.items() %}
+        <tr>
+          <td><code>{{ metric }}</code></td>
+          <td><strong>{{ "%.4f"|format(mean_val) }}</strong></td>
+          <td>{{ "%.1f"|format(run.summary.metric_pass_rates.get(metric, 0.0) * 100) }}%</td>
+          <td>
+            <div class="bar-bg"><div class="bar-fill" style="width: {{ (mean_val * 100) | round(1) }}%;"></div></div>
+            {{ "%.1f"|format(mean_val * 100) }}%
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if comparison %}
+    <h2>Baseline vs Candidate Statistical Comparison</h2>
+    <div class="meta" style="margin-bottom: 10px;">
+      Baseline <code>{{ comparison.baseline_run_id }}</code> ({{ comparison.baseline_target }}) &rarr;
+      Candidate <code>{{ comparison.candidate_run_id }}</code> ({{ comparison.candidate_target }}) &middot;
+      Matched cases: {{ comparison.matched_case_count }} &middot; p95 Delta: {{ "%+.1f"|format(comparison.latency_p95_delta_ms) }} ms
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Baseline</th>
+          <th>Candidate</th>
+          <th>Delta</th>
+          <th>95% Bootstrap CI</th>
+          <th>Perm p-value</th>
+          <th>Welch p-value</th>
+          <th>Significant</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for metric, mc in comparison.metrics.items() %}
+        <tr>
+          <td><code>{{ metric }}</code></td>
+          <td>{{ "%.4f"|format(mc.baseline_mean) }}</td>
+          <td>{{ "%.4f"|format(mc.candidate_mean) }}</td>
+          <td class="{% if mc.delta > 0.0001 %}pos{% elif mc.delta < -0.0001 %}neg{% else %}neu{% endif %}">
+            {{ "%+.4f"|format(mc.delta) }}
+          </td>
+          <td>[{{ "%+.4f"|format(mc.ci_95_low) }}, {{ "%+.4f"|format(mc.ci_95_high) }}]</td>
+          <td>{{ "%.4f"|format(mc.p_value) }}</td>
+          <td>{{ "%.4f"|format(mc.welch_p_value) }}</td>
+          <td>{{ "YES" if mc.is_significant else "no" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    <h2>Failure Breakdown ({{ failed_cases | length }} / {{ run.summary.total_cases }})</h2>
+    {% if failed_cases %}
+      {% for c in failed_cases %}
+      <div class="failure-card">
+        <div><strong>Case <code>{{ c.case_id }}</code></strong> {% if c.tags %}<span class="meta">({{ c.tags | join(", ") }})</span>{% endif %}</div>
+        <div class="meta" style="margin: 4px 0 8px 0;">Prompt: {{ c.input }}</div>
+        {% if c.error %}
+        <div class="neg">Execution error: {{ c.error }}</div>
+        {% endif %}
+        <ul style="margin: 6px 0 0 18px; padding: 0;">
+          {% for mname, ms in c.scores.items() %}
+            {% if not ms.passed %}
+            <li><code>{{ mname }}</code> = <strong>{{ "%.3f"|format(ms.score) }}</strong> &mdash; {{ ms.reason }}</li>
+            {% endif %}
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="card"><span class="pos">All {{ run.summary.total_cases }} cases passed every active evaluator.</span></div>
+    {% endif %}
+
+    <footer>
+      Generated by <strong>llm-eval-harness</strong> at {{ run.created_at.isoformat() }}.
+    </footer>
+  </div>
+</body>
+</html>

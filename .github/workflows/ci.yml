@@ -1,0 +1,77 @@
+name: CI & LLM Eval Regression Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-and-integration-tests:
+    name: Unit & Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Run unittest suite
+        run: |
+          PYTHONPATH=src python -m unittest discover -s tests -v
+
+  eval-regression-gate:
+    name: Automated LLM & RAG Regression Gate
+    runs-on: ubuntu-latest
+    needs: unit-and-integration-tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Run Baseline & Candidate RAG Evaluation
+        run: |
+          llmeval run --dataset datasets/rag_qa_golden.yaml --target simulated:baseline-v1 --suite rag --run-id ci-rag-baseline --db .llmeval/ci.db
+          llmeval run --dataset datasets/rag_qa_golden.yaml --target simulated:improved-v2 --suite rag --run-id ci-rag-candidate --db .llmeval/ci.db
+          llmeval gate --baseline ci-rag-baseline --candidate ci-rag-candidate --policy configs/gate_policy.yaml --db .llmeval/ci.db --report-out reports/rag_gate.md
+
+      - name: Run Baseline & Candidate Agent Tool Evaluation
+        run: |
+          llmeval run --dataset datasets/agent_tools_golden.yaml --target simulated:baseline-v1 --suite agent --run-id ci-agent-baseline --db .llmeval/ci.db
+          llmeval run --dataset datasets/agent_tools_golden.yaml --target simulated:improved-v2 --suite agent --run-id ci-agent-candidate --db .llmeval/ci.db
+          llmeval gate --baseline ci-agent-baseline --candidate ci-agent-candidate --policy configs/gate_policy.yaml --db .llmeval/ci.db --report-out reports/agent_gate.md
+
+      - name: Run Baseline & Candidate Structured JSON Evaluation
+        run: |
+          llmeval run --dataset datasets/structured_extraction_golden.yaml --target simulated:baseline-v1 --suite json --run-id ci-json-baseline --db .llmeval/ci.db
+          llmeval run --dataset datasets/structured_extraction_golden.yaml --target simulated:improved-v2 --suite json --run-id ci-json-candidate --db .llmeval/ci.db
+          llmeval gate --baseline ci-json-baseline --candidate ci-json-candidate --policy configs/gate_policy.yaml --db .llmeval/ci.db --report-out reports/json_gate.html --format html
+
+      - name: Publish Gate Summary to GitHub Step Summary
+        if: always()
+        run: |
+          cat reports/rag_gate.md >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          cat reports/agent_gate.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Evaluation Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm-eval-reports
+          path: reports/

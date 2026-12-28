@@ -1,0 +1,56 @@
+"""Dataset schemas, loaders, versioning, and adversarial perturbations."""
+
+from llm_eval.datasets.loader import (
+    compute_dataset_fingerprint,
+    filter_dataset,
+    load_dataset,
+    save_dataset_jsonl,
+    save_dataset_yaml,
+)
+from llm_eval.datasets.perturbation import AdversarialPerturber, PerturbationConfig
+from llm_eval.datasets.schemas import (
+    CaseResult,
+    CaseScore,
+    ComparisonReport,
+    ConstraintSpec,
+    EvalCase,
+    EvalDataset,
+    EvalRunResult,
+    EvalRunSummary,
+    GatePolicy,
+    GateRule,
+    GateVerdict,
+    GateViolation,
+    MetricComparison,
+    RAGContext,
+    TargetResponse,
+    ToolCallExpectation,
+    ToolCallRecord,
+)
+
+__all__ = [
+    "AdversarialPerturber",
+    "CaseResult",
+    "CaseScore",
+    "ComparisonReport",
+    "ConstraintSpec",
+    "EvalCase",
+    "EvalDataset",
+    "EvalRunResult",
+    "EvalRunSummary",
+    "GatePolicy",
+    "GateRule",
+    "GateVerdict",
+    "GateViolation",
+    "MetricComparison",
+    "PerturbationConfig",
+    "RAGContext",
+    "TargetResponse",
+    "ToolCallExpectation",
+    "ToolCallRecord",
+    "compute_dataset_fingerprint",
+    "filter_dataset",
+    "load_dataset",
+    "save_dataset_jsonl",
+    "save_dataset_yaml",
+]

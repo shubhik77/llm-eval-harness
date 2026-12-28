@@ -1,0 +1,47 @@
+name: production-ci-regression-gate
+description: >
+  Production CI/CD regression policy enforcing absolute quality floors,
+  relative regression caps against baseline, and latency/cost SLAs.
+alpha: 0.05
+min_pass_rate: 0.80
+max_error_rate: 0.02
+max_p95_latency_ms: 2000.0
+max_avg_cost_usd: 0.005
+require_matching_fingerprint: true
+
+rules:
+  - metric: json_schema
+    min_score: 0.95
+    max_drop_vs_baseline: 0.02
+
+  - metric: faithfulness
+    min_score: 0.80
+    max_drop_vs_baseline: 0.03
+
+  - metric: context_recall
+    min_score: 0.75
+    max_drop_vs_baseline: 0.04
+
+  - metric: context_precision
+    min_score: 0.70
+    max_drop_vs_baseline: 0.04
+
+  - metric: answer_relevancy
+    min_score: 0.75
+    max_drop_vs_baseline: 0.03
+
+  - metric: tool_trajectory
+    min_score: 0.85
+    max_drop_vs_baseline: 0.03
+
+  - metric: constraints
+    min_score: 0.95
+    max_drop_vs_baseline: 0.02
+
+  - metric: token_f1
+    min_score: 0.70
+    max_drop_vs_baseline: 0.04
+
+  - metric: rubric_judge
+    min_score: 0.75
+    max_drop_vs_baseline: 0.04

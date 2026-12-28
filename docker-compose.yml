@@ -1,0 +1,21 @@
+services:
+  llm-eval-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: llm-eval-harness-api
+    ports:
+      - "8080:8080"
+    environment:
+      - LLMEVAL_DB_PATH=/data/runs.db
+      - LLMEVAL_JUDGE_BACKEND=${LLMEVAL_JUDGE_BACKEND:-heuristic}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    volumes:
+      - llmeval_data:/data
+      - ./datasets:/app/datasets:ro
+      - ./configs:/app/configs:ro
+    restart: unless-stopped
+
+volumes:
+  llmeval_data:

@@ -1,0 +1,68 @@
+# LLM Evaluation Report — `{{ run.run_id }}`
+
+{% if verdict %}
+## CI/CD Regression Gate: {% if verdict.status.value == "PASS" %}✅ PASS{% else %}❌ FAIL{% endif %} (`{{ verdict.policy_name }}`)
+{% if verdict.violations %}
+
+### Gate Violations ({{ verdict.violations | length }})
+| Rule Type | Metric | Expected | Actual | Details |
+| :--- | :--- | :--- | :--- | :--- |
+{% for v in verdict.violations %}
+| `{{ v.rule_type }}` | `{{ v.metric }}` | {{ v.expected }} | {{ v.actual }} | {{ v.message }} |
+{% endfor %}
+{% endif %}
+{% if verdict.warnings %}
+
+### Gate Warnings ({{ verdict.warnings | length }})
+{% for w in verdict.warnings %}
+- **{{ w.metric }}** (`{{ w.rule_type }}`): {{ w.message }}
+{% endfor %}
+{% endif %}
+{% endif %}
+
+## Run Metadata
+- **Target:** `{{ run.target_name }}`
+- **Dataset:** `{{ run.dataset_name }}` (v`{{ run.dataset_version }}`, sha256 `{{ run.dataset_fingerprint[:12] }}`)
+- **Suite:** `{{ run.suite }}`
+- **Timestamp:** `{{ run.created_at.isoformat() }}`
+
+## Executive Summary
+| Pass Rate | Passed / Total | Errors | p50 Latency | p95 Latency | p99 Latency | Total Cost | Avg Cost / Case |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **{{ "%.1f"|format(run.summary.pass_rate * 100) }}%** | {{ run.summary.passed_cases }} / {{ run.summary.total_cases }} | {{ run.summary.error_cases }} | {{ "%.1f"|format(run.summary.p50_latency_ms) }} ms | {{ "%.1f"|format(run.summary.p95_latency_ms) }} ms | {{ "%.1f"|format(run.summary.p99_latency_ms) }} ms | ${{ "%.5f"|format(run.summary.total_cost_usd) }} | ${{ "%.5f"|format(run.summary.avg_cost_usd) }} |
+
+## Metric Breakdown
+| Metric | Mean Score | Pass Rate |
+| :--- | :---: | :---: |
+{% for metric, mean_val in run.summary.metric_means.items() %}
+| `{{ metric }}` | **{{ "%.4f"|format(mean_val) }}** | {{ "%.1f"|format(run.summary.metric_pass_rates.get(metric, 0.0) * 100) }}% |
+{% endfor %}
+
+{% if comparison %}
+## Statistical Comparison vs Baseline (`{{ comparison.baseline_run_id }}`)
+- **Baseline Target:** `{{ comparison.baseline_target }}` → **Candidate Target:** `{{ comparison.candidate_target }}`
+- **Matched Cases:** {{ comparison.matched_case_count }} | **Dataset Match:** {{ "Yes" if comparison.dataset_fingerprint_match else "No" }} | **p95 Latency Delta:** {{ "%+.1f"|format(comparison.latency_p95_delta_ms) }} ms
+
+| Metric | Baseline | Candidate | Delta | 95% Bootstrap CI | p-value (Perm) | Welch p | Significant (α={{ comparison.alpha }}) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+{% for metric, mc in comparison.metrics.items() %}
+| `{{ metric }}` | {{ "%.4f"|format(mc.baseline_mean) }} | {{ "%.4f"|format(mc.candidate_mean) }} | **{{ "%+.4f"|format(mc.delta) }}** | [{{ "%+.4f"|format(mc.ci_95_low) }}, {{ "%+.4f"|format(mc.ci_95_high) }}] | {{ "%.4f"|format(mc.p_value) }} | {{ "%.4f"|format(mc.welch_p_value) }} | {{ "YES" if mc.is_significant else "no" }} |
+{% endfor %}
+{% endif %}
+
+## Failure Breakdown ({{ failed_cases | length }} / {{ run.summary.total_cases }})
+{% if failed_cases %}
+{% for c in failed_cases[:15] %}
+### Case `{{ c.case_id }}` {% if c.tags %}`[{{ c.tags | join(", ") }}]`{% endif %}
+- **Input:** {{ c.input[:180] }}{% if c.input | length > 180 %}…{% endif %}
+{% if c.error %}
+- **Execution Error:** `{{ c.error }}`
+{% endif %}
+- **Failed Metrics:**
+{% for mname, ms in c.scores.items() %}{% if not ms.passed %}
+  - `{{ mname }}` = **{{ "%.3f"|format(ms.score) }}** — {{ ms.reason }}
+{% endif %}{% endfor %}
+{% endfor %}
+{% else %}
+🎉 All {{ run.summary.total_cases }} cases passed every active evaluator!
+{% endif %}

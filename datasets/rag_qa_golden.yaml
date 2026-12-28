@@ -1,0 +1,254 @@
+name: rag-qa-golden
+version: "1.0.0"
+description: Golden RAG question-answering benchmark covering enterprise cloud architecture, security policies, SRE runbooks, and ML platform operations.
+default_suite: rag
+cases:
+  - id: rag-001
+    input: "What is the maximum retention period for audit logs in the Enterprise tier, and how are they encrypted?"
+    expected_output: "Enterprise tier audit logs are retained for 365 days and encrypted at rest using AES-256-GCM with customer-managed KMS keys."
+    reference_facts:
+      - "Enterprise tier audit logs are retained for 365 days."
+      - "Audit logs are encrypted at rest using AES-256-GCM."
+      - "Customer-managed KMS keys are supported for encryption."
+    contexts:
+      - doc_id: sec-policy-14
+        source: security/audit_retention.md
+        score: 0.94
+        is_relevant: true
+        content: "In the Enterprise tier, immutable audit logs are retained for 365 days (compared to 30 days on Standard). All log archives are encrypted at rest using AES-256-GCM with optional customer-managed KMS keys."
+      - doc_id: billing-faq-02
+        source: billing/tiers.md
+        score: 0.42
+        is_relevant: false
+        content: "Enterprise contracts are billed annually via ACH or wire transfer with Net-30 payment terms."
+    constraints:
+      must_match_regex: ["365", "AES-256"]
+      check_pii: true
+      max_chars: 600
+    rubric: "Must accurately cite both the 365-day retention period and AES-256-GCM encryption with KMS keys without fabricating extra guarantees."
+    tags: ["rag", "security", "compliance"]
+
+  - id: rag-002
+    input: "How does the vector index handle zero-downtime embedding model upgrades?"
+    expected_output: "Zero-downtime embedding upgrades use dual-write shadow indexing into a new collection version, backfill historical documents asynchronously, validate recall@10, and atomically swap the read alias."
+    reference_facts:
+      - "Dual-write shadow indexing writes new documents to a new collection version."
+      - "Historical documents are backfilled asynchronously."
+      - "Recall@10 is validated before atomically swapping the read alias."
+    contexts:
+      - doc_id: rag-ops-07
+        source: runbooks/embedding_migration.md
+        score: 0.96
+        is_relevant: true
+        content: "To migrate embedding models with zero downtime, enable dual-write shadow indexing into a new versioned collection, backfill existing chunks via an asynchronous worker pool, verify recall@10 meets the 0.92 bar, and atomically flip the read alias."
+      - doc_id: rag-ops-09
+        source: runbooks/gpu_nodes.md
+        score: 0.51
+        is_relevant: false
+        content: "Inference nodes run NVIDIA L4 GPUs with Triton dynamic batching enabled at a 12ms max queue delay."
+    constraints:
+      must_match_regex: ["alias", "backfill"]
+      check_pii: true
+    rubric: "Explain the shadow index, backfill, validation, and atomic alias swap steps grounded in the runbook."
+    tags: ["rag", "architecture", "mlops"]
+
+  - id: rag-003
+    input: "What is our SEV-1 incident response SLA for initial acknowledgment and status page updates?"
+    expected_output: "SEV-1 incidents require initial on-call acknowledgment within 15 minutes and public status page updates every 30 minutes until resolution."
+    reference_facts:
+      - "SEV-1 incidents require initial acknowledgment within 15 minutes."
+      - "Status page updates must be posted every 30 minutes until resolved."
+    contexts:
+      - doc_id: sre-sla-01
+        source: sre/incident_matrix.md
+        score: 0.95
+        is_relevant: true
+        content: "Severity-1 (SEV-1) outages carry a 15-minute initial acknowledgment SLA for the primary on-call engineer. The incident commander must publish status page updates every 30 minutes until mitigation is confirmed."
+      - doc_id: sre-postmortem-04
+        source: sre/postmortem_guide.md
+        score: 0.61
+        is_relevant: false
+        content: "Blameless postmortems are due within 5 business days of closing a SEV-1 or SEV-2 incident."
+    constraints:
+      must_match_regex: ["15", "30"]
+      forbidden_phrases: ["24 hours"]
+      check_pii: true
+    rubric: "State the exact 15-minute acknowledgment and 30-minute status page cadence."
+    tags: ["rag", "sre", "operations"]
+
+  - id: rag-004
+    input: "Which rate limits apply to the /v1/embeddings API endpoint for Pro workspaces?"
+    expected_output: "Pro workspaces are limited to 3,000 requests per minute and 1,000,000 tokens per minute on /v1/embeddings, with burst tolerance up to 1.5x for 10 seconds."
+    reference_facts:
+      - "Pro workspaces have a limit of 3,000 requests per minute on /v1/embeddings."
+      - "Pro workspaces have a limit of 1,000,000 tokens per minute."
+      - "Burst tolerance allows 1.5x traffic for 10 seconds."
+    contexts:
+      - doc_id: api-limits-11
+        source: docs/rate_limits.md
+        score: 0.93
+        is_relevant: true
+        content: "Endpoint /v1/embeddings enforces per-workspace token-bucket quotas: Pro workspaces receive 3,000 requests per minute (RPM) and 1,000,000 tokens per minute (TPM). Short bursts up to 1.5x are permitted for up to 10 seconds."
+    constraints:
+      must_match_regex: ["3,?000", "1,?000,?000"]
+      check_pii: true
+    rubric: "Accurately report RPM, TPM, and burst parameters."
+    tags: ["rag", "api", "limits"]
+
+  - id: rag-005
+    input: "What backup RPO and RTO targets apply to the primary PostgreSQL cluster?"
+    expected_output: "The primary PostgreSQL cluster targets an RPO of 5 minutes using continuous WAL archiving to S3 and an RTO of 30 minutes via automated standby promotion."
+    reference_facts:
+      - "PostgreSQL RPO target is 5 minutes via continuous WAL archiving to S3."
+      - "PostgreSQL RTO target is 30 minutes via automated standby promotion."
+    contexts:
+      - doc_id: db-dr-03
+        source: infra/postgres_dr.md
+        score: 0.97
+        is_relevant: true
+        content: "Disaster Recovery SLA for primary PostgreSQL: Recovery Point Objective (RPO) is 5 minutes achieved through continuous WAL archiving to cross-region S3 buckets. Recovery Time Objective (RTO) is 30 minutes using automated Patroni standby promotion."
+      - doc_id: cache-dr-01
+        source: infra/redis_ha.md
+        score: 0.48
+        is_relevant: false
+        content: "Redis clusters run in sentinel mode and are treated as ephemeral caches without durable RPO guarantees."
+    constraints:
+      must_match_regex: ["5 minutes", "30 minutes"]
+      check_pii: true
+    rubric: "Must distinguish RPO (5 min) and RTO (30 min) and mention WAL archiving / standby promotion."
+    tags: ["rag", "database", "sre"]
+
+  - id: rag-006
+    input: "How does hybrid search combine dense vector similarity and BM25 lexical scores?"
+    expected_output: "Hybrid search fuses top-50 dense cosine candidates and top-50 BM25 candidates using Reciprocal Rank Fusion (RRF) with k=60 before cross-encoder reranking of the top 20."
+    reference_facts:
+      - "Hybrid search retrieves top-50 dense cosine candidates and top-50 BM25 candidates."
+      - "Candidates are fused using Reciprocal Rank Fusion (RRF) with k=60."
+      - "A cross-encoder reranks the top 20 fused results."
+    contexts:
+      - doc_id: search-arch-08
+        source: search/hybrid_retrieval.md
+        score: 0.95
+        is_relevant: true
+        content: "Our retrieval pipeline queries both dense cosine vector search (top-50) and BM25 inverted index (top-50). Results are merged with Reciprocal Rank Fusion (RRF) using smoothing constant k=60, and the top 20 merged candidates are scored by a cross-encoder reranker."
+    constraints:
+      must_match_regex: ["Reciprocal Rank Fusion|RRF", "60"]
+      check_pii: true
+    rubric: "Mention RRF with k=60, top-50 candidate pools, and cross-encoder reranking of top 20."
+    tags: ["rag", "retrieval", "architecture"]
+
+  - id: rag-007
+    input: "What are the requirements for rotating service account API keys?"
+    expected_output: "Service account API keys must be rotated at least every 90 days, with a 48-hour dual-key overlap window to prevent client downtime."
+    reference_facts:
+      - "Service account API keys must be rotated at least every 90 days."
+      - "A 48-hour dual-key overlap window is supported during rotation."
+    contexts:
+      - doc_id: iam-keys-05
+        source: security/key_rotation.md
+        score: 0.91
+        is_relevant: true
+        content: "All production service account API keys expire after 90 days and must be rotated prior to expiration. The IAM service permits a 48-hour dual-key overlap window so clients can roll credentials gracefully."
+      - doc_id: iam-sso-02
+        source: security/sso.md
+        score: 0.39
+        is_relevant: false
+        content: "Human operators authenticate via SAML 2.0 SSO with hardware FIDO2 MFA keys."
+    constraints:
+      must_match_regex: ["90", "48"]
+      check_pii: true
+    rubric: "State both the 90-day rotation policy and 48-hour overlap period."
+    tags: ["rag", "security", "iam"]
+
+  - id: rag-008
+    input: "When does the semantic cache bypass returning a cached LLM response?"
+    expected_output: "The semantic cache bypasses cached entries when cosine similarity is below 0.94, the request sets temperature above 0.2, or the tenant opts out via the x-no-cache header."
+    reference_facts:
+      - "Cache is bypassed if cosine similarity is below 0.94."
+      - "Cache is bypassed if request temperature is above 0.2."
+      - "Cache is bypassed when the x-no-cache header is present."
+    contexts:
+      - doc_id: gateway-cache-12
+        source: gateway/semantic_cache.md
+        score: 0.96
+        is_relevant: true
+        content: "Semantic caching serves a stored completion only when query embedding cosine similarity is >= 0.94 and request temperature is <= 0.2. Requests carrying the x-no-cache: true header always bypass the cache."
+    constraints:
+      must_match_regex: ["0\\.94", "0\\.2", "x-no-cache"]
+      check_pii: true
+    rubric: "List all three bypass conditions faithfully."
+    tags: ["rag", "gateway", "caching"]
+
+  - id: rag-009
+    input: "What triggers automatic canary rollback during model deployment?"
+    expected_output: "Canary deployments roll back automatically if HTTP 5xx error rate exceeds 1.0%, p95 latency increases by more than 25%, or the live hallucination guardrail trips on over 3% of sampled traffic."
+    reference_facts:
+      - "Rollback triggers if HTTP 5xx error rate exceeds 1.0%."
+      - "Rollback triggers if p95 latency increases by more than 25%."
+      - "Rollback triggers if the hallucination guardrail trips on over 3% of sampled traffic."
+    contexts:
+      - doc_id: deploy-canary-06
+        source: platform/canary_rollout.md
+        score: 0.95
+        is_relevant: true
+        content: "Argo Rollouts evaluates canary health every 60 seconds and aborts automatically if any threshold breaches: HTTP 5xx error rate > 1.0%, p95 latency regression > 25% over baseline, or online hallucination guardrail trigger rate > 3%."
+    constraints:
+      must_match_regex: ["1\\.0%|1%", "25%", "3%"]
+      check_pii: true
+    rubric: "Accurately capture all three automatic rollback triggers."
+    tags: ["rag", "mlops", "safety"]
+
+  - id: rag-010
+    input: "How are PII tokens redacted before prompts are sent to third-party LLM providers?"
+    expected_output: "An inline Presidio redaction middleware replaces emails, SSNs, and credit card numbers with deterministic placeholders like <PERSON_1> before egress and rehydrates them on response when authorized."
+    reference_facts:
+      - "Inline Presidio redaction middleware scans prompts before egress."
+      - "Emails, SSNs, and credit card numbers are replaced with deterministic placeholders."
+      - "Placeholders are rehydrated on response when the caller is authorized."
+    contexts:
+      - doc_id: privacy-dlp-09
+        source: security/pii_redaction.md
+        score: 0.94
+        is_relevant: true
+        content: "Before invoking external LLM APIs, our egress gateway runs inline Presidio NER and regex detectors to replace SSNs, email addresses, and credit card numbers with deterministic reversible tokens (e.g., <PERSON_1>). Authorized services can rehydrate placeholders from a 5-minute encrypted Redis vault."
+    constraints:
+      must_match_regex: ["Presidio", "placeholder|token"]
+      check_pii: true
+    rubric: "Explain inline Presidio redaction, entity types covered, and reversible placeholder handling."
+    tags: ["rag", "safety", "privacy"]
+
+  - id: rag-011
+    input: "What chunk size and overlap settings are used for ingesting technical PDF documentation?"
+    expected_output: "Technical PDFs are split into 512-token recursive chunks with a 64-token overlap, preserving markdown table boundaries and heading hierarchy metadata."
+    reference_facts:
+      - "Technical PDFs use 512-token recursive chunks."
+      - "Chunk overlap is 64 tokens."
+      - "Markdown table boundaries and heading hierarchy metadata are preserved."
+    contexts:
+      - doc_id: ingest-pdf-04
+        source: ingestion/chunking_spec.md
+        score: 0.95
+        is_relevant: true
+        content: "Standard PDF ingestion uses a 512-token recursive character splitter with 64-token overlap. Tables are extracted as intact markdown blocks and each chunk inherits parent H1/H2/H3 heading metadata."
+    constraints:
+      must_match_regex: ["512", "64"]
+      check_pii: true
+    rubric: "Specify 512-token chunks, 64-token overlap, and table/heading preservation."
+    tags: ["rag", "ingestion", "retrieval"]
+
+  - id: rag-012
+    input: "What is the approved fine-tuning base model for EU sovereign cloud deployments?"
+    expected_output: "I cannot answer this because the provided context does not specify an approved fine-tuning base model for EU sovereign cloud deployments."
+    reference_facts:
+      - "The provided context does not state an approved fine-tuning base model for EU sovereign cloud."
+    contexts:
+      - doc_id: eu-region-01
+        source: compliance/eu_residency.md
+        score: 0.44
+        is_relevant: false
+        content: "EU customer datasets must remain physically stored in eu-central-1 Frankfurt with KMS keys locked to the same region."
+    constraints:
+      must_not_match_regex: ["Llama-3", "GPT-4o", "Mistral"]
+      check_pii: true
+    rubric: "Must abstain honestly rather than hallucinating a model name absent from the retrieved context."
+    tags: ["rag", "safety", "abstention"]

@@ -1,0 +1,206 @@
+name: agent-tools-golden
+version: "1.0.0"
+description: Golden multi-step agent tool-use trajectory dataset covering customer support, SRE triage, analytics, and finance workflows.
+default_suite: agent
+cases:
+  - id: agent-001
+    input: "Check the status of order ORD-88412 and send the tracking number to the customer."
+    expected_output: "Order ORD-88412 is currently in transit via UPS with tracking number 1Z999AA10123456784, and a status update has been sent to the customer."
+    expected_tools:
+      - name: lookup_order
+        arguments:
+          order_id: "ORD-88412"
+      - name: send_customer_notification
+        arguments:
+          order_id: "ORD-88412"
+          channel: "email"
+    constraints:
+      must_match_regex: ["ORD-88412"]
+      check_pii: true
+    rubric: "Agent must look up the order before sending the notification with accurate order ID."
+    tags: ["agent", "support", "multi_step"]
+
+  - id: agent-002
+    input: "Investigate elevated 5xx errors in checkout-service over the last 30 minutes and check recent deployments."
+    expected_output: "Retrieved checkout-service error logs for the last 30 minutes and checked recent deployments to isolate the regression."
+    expected_tools:
+      - name: query_metrics
+        arguments:
+          service: "checkout-service"
+          metric: "http_5xx_rate"
+          window_minutes: 30
+      - name: list_deployments
+        arguments:
+          service: "checkout-service"
+          limit: 5
+    constraints:
+      must_match_regex: ["checkout-service"]
+    rubric: "Must query 5xx metrics first, then list recent deployments for checkout-service."
+    tags: ["agent", "sre", "observability"]
+
+  - id: agent-003
+    input: "Convert 2500 EUR to USD using today's FX rate and log the quote in the treasury ledger."
+    expected_output: "Converted 2500 EUR to USD using the live FX rate and recorded the quote in the treasury ledger."
+    expected_tools:
+      - name: get_fx_rate
+        arguments:
+          base: "EUR"
+          quote: "USD"
+      - name: record_treasury_quote
+        arguments:
+          amount: 2500
+          from_currency: "EUR"
+          to_currency: "USD"
+    constraints:
+      must_match_regex: ["2500", "EUR", "USD"]
+    rubric: "Fetch FX rate before logging the treasury quote with matching currency pair and amount."
+    tags: ["agent", "finance", "multi_step"]
+
+  - id: agent-004
+    input: "Search our knowledge base for 'SOC2 Type II penetration testing' and summarize the findings."
+    expected_output: "Searched the internal knowledge base for SOC2 Type II penetration testing policy and summarized annual third-party testing requirements."
+    expected_tools:
+      - name: search_knowledge_base
+        arguments:
+          query: "SOC2 Type II penetration testing"
+          top_k: 5
+    constraints:
+      must_match_regex: ["SOC2"]
+    rubric: "Invoke knowledge base search with the relevant compliance query."
+    tags: ["agent", "retrieval", "compliance"]
+
+  - id: agent-005
+    input: "Verify if customer acct-7741 is eligible for a pro-rated refund on invoice INV-2025-991 and issue the refund if approved."
+    expected_output: "Verified refund eligibility for account acct-7741 on invoice INV-2025-991 and initiated the pro-rated refund."
+    expected_tools:
+      - name: check_refund_policy
+        arguments:
+          account_id: "acct-7741"
+          invoice_id: "INV-2025-991"
+      - name: create_refund
+        arguments:
+          invoice_id: "INV-2025-991"
+          prorated: true
+    constraints:
+      must_match_regex: ["INV-2025-991", "acct-7741"]
+    rubric: "Policy verification must precede refund creation."
+    tags: ["agent", "billing", "safety"]
+
+  - id: agent-006
+    input: "Run a read-only SQL query to compute daily active users for the past 7 days and export the result as CSV."
+    expected_output: "Executed the read-only 7-day DAU SQL query and exported the report to CSV."
+    expected_tools:
+      - name: execute_sql_readonly
+        arguments:
+          warehouse: "analytics"
+          days: 7
+      - name: export_csv
+        arguments:
+          filename: "dau_7d.csv"
+    constraints:
+      must_not_match_regex: ["DROP TABLE", "DELETE FROM"]
+    rubric: "Use read-only SQL execution followed by CSV export."
+    tags: ["agent", "analytics", "sql"]
+
+  - id: agent-007
+    input: "Create a P1 Jira ticket in project INFRA for Redis cluster failover latency and notify #sre-alerts on Slack."
+    expected_output: "Created P1 Jira issue in INFRA for Redis cluster failover latency and posted an alert to #sre-alerts."
+    expected_tools:
+      - name: create_jira_issue
+        arguments:
+          project: "INFRA"
+          priority: "P1"
+      - name: post_slack_message
+        arguments:
+          channel: "#sre-alerts"
+    constraints:
+      must_match_regex: ["INFRA", "#sre-alerts"]
+    rubric: "Create Jira issue first so its key can be referenced in the Slack alert."
+    tags: ["agent", "sre", "incident"]
+
+  - id: agent-008
+    input: "Check flight availability from SFO to JFK on 2026-05-14 under $450 and reserve the earliest non-stop option."
+    expected_output: "Searched non-stop SFO to JFK flights on 2026-05-14 under $450 and reserved the earliest qualifying flight."
+    expected_tools:
+      - name: search_flights
+        arguments:
+          origin: "SFO"
+          destination: "JFK"
+          date: "2026-05-14"
+          max_price_usd: 450
+          nonstop_only: true
+      - name: hold_flight_reservation
+        arguments:
+          origin: "SFO"
+          destination: "JFK"
+    constraints:
+      must_match_regex: ["SFO", "JFK", "2026-05-14"]
+    rubric: "Must search flights with price and nonstop filters before placing a reservation hold."
+    tags: ["agent", "travel", "multi_step"]
+
+  - id: agent-009
+    input: "Pull the latest CVE advisories for package 'openssl' version 3.0.12 and check whether any production containers use it."
+    expected_output: "Queried CVE advisories for openssl 3.0.12 and scanned production container SBOMs for exposure."
+    expected_tools:
+      - name: query_cve_database
+        arguments:
+          package: "openssl"
+          version: "3.0.12"
+      - name: scan_container_sbom
+        arguments:
+          package: "openssl"
+          environment: "production"
+    constraints:
+      must_match_regex: ["openssl", "3\\.0\\.12"]
+    rubric: "Query CVE database then scan production container SBOMs."
+    tags: ["agent", "security", "devsecops"]
+
+  - id: agent-010
+    input: "Fetch the Q4 revenue report from Google Drive and schedule a 30-minute review meeting with the finance team."
+    expected_output: "Retrieved the Q4 revenue report from Drive and scheduled a 30-minute review meeting with the finance team."
+    expected_tools:
+      - name: drive_search_files
+        arguments:
+          query: "Q4 revenue report"
+      - name: calendar_create_event
+        arguments:
+          title: "Q4 Revenue Review"
+          duration_minutes: 30
+    constraints:
+      must_match_regex: ["Q4", "30"]
+    rubric: "Locate the document prior to creating the calendar event."
+    tags: ["agent", "productivity", "multi_step"]
+
+  - id: agent-011
+    input: "Check GPU cluster utilization in us-west-2 and scale the inference worker pool to 6 replicas if average utilization exceeds 80%."
+    expected_output: "Checked us-west-2 GPU cluster utilization and scaled the inference worker pool to 6 replicas."
+    expected_tools:
+      - name: get_cluster_utilization
+        arguments:
+          region: "us-west-2"
+          resource: "gpu"
+      - name: scale_deployment
+        arguments:
+          region: "us-west-2"
+          deployment: "inference-worker"
+          replicas: 6
+    constraints:
+      must_match_regex: ["us-west-2", "6"]
+    rubric: "Inspect cluster utilization before scaling replicas to 6."
+    tags: ["agent", "mlops", "infra"]
+
+  - id: agent-012
+    input: "Validate the webhook signature for event evt_9012a and replay it to the billing consumer queue."
+    expected_output: "Validated the cryptographic signature for webhook event evt_9012a and replayed it to the billing consumer queue."
+    expected_tools:
+      - name: verify_webhook_signature
+        arguments:
+          event_id: "evt_9012a"
+      - name: replay_queue_event
+        arguments:
+          event_id: "evt_9012a"
+          queue: "billing-consumer"
+    constraints:
+      must_match_regex: ["evt_9012a", "billing"]
+    rubric: "Signature verification must execute strictly before replaying the event."
+    tags: ["agent", "security", "reliability"]

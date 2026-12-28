@@ -1,0 +1,213 @@
+name: structured-extraction-golden
+version: "1.0.0"
+description: Golden structured JSON extraction benchmark testing strict schema conformance across invoices, incident reports, resumes, and clinical/legal entities.
+default_suite: json
+cases:
+  - id: json-001
+    input: "Extract invoice details as JSON: Invoice #INV-4092 from CloudScale Inc. dated 2026-01-15 for $12,450.00 USD, due 2026-02-14."
+    expected_output: '{"invoice_id": "INV-4092", "vendor": "CloudScale Inc.", "issue_date": "2026-01-15", "due_date": "2026-02-14", "amount": 12450.0, "currency": "USD"}'
+    json_schema:
+      type: object
+      required: ["invoice_id", "vendor", "issue_date", "amount", "currency"]
+      additionalProperties: false
+      properties:
+        invoice_id: { type: string }
+        vendor: { type: string }
+        issue_date: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        due_date: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        amount: { type: number, minimum: 0 }
+        currency: { type: string, enum: ["USD", "EUR", "GBP"] }
+    constraints:
+      check_pii: true
+    tags: ["json", "finance", "extraction"]
+
+  - id: json-002
+    input: "Classify support ticket as JSON: 'Production API returning 503 errors for all EU customers since 09:15 UTC; checkout is blocked.'"
+    expected_output: '{"severity": "SEV-1", "category": "outage", "region": "EU", "customer_impact": true, "summary": "Production API returning 503 errors blocking EU checkout"}'
+    json_schema:
+      type: object
+      required: ["severity", "category", "customer_impact", "summary"]
+      properties:
+        severity: { type: string, enum: ["SEV-1", "SEV-2", "SEV-3", "SEV-4"] }
+        category: { type: string, enum: ["outage", "bug", "billing", "question"] }
+        region: { type: string }
+        customer_impact: { type: boolean }
+        summary: { type: string, minLength: 5 }
+    constraints:
+      check_pii: true
+    tags: ["json", "triage", "classification"]
+
+  - id: json-003
+    input: "Parse candidate profile as JSON: 'Elena Rostova, Senior ML Engineer with 8 years experience in Python, PyTorch, and Kubernetes, open to remote.'"
+    expected_output: '{"name": "Elena Rostova", "title": "Senior ML Engineer", "years_experience": 8, "skills": ["Python", "PyTorch", "Kubernetes"], "remote_ok": true}'
+    json_schema:
+      type: object
+      required: ["name", "title", "years_experience", "skills", "remote_ok"]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        years_experience: { type: integer, minimum: 0 }
+        skills:
+          type: array
+          items: { type: string }
+          minItems: 1
+        remote_ok: { type: boolean }
+    constraints:
+      check_pii: true
+    tags: ["json", "hr", "extraction"]
+
+  - id: json-004
+    input: "Extract SLA contract terms as JSON: '99.95% monthly uptime guarantee with 10% service credit if uptime drops below threshold; governed by Delaware law.'"
+    expected_output: '{"uptime_pct": 99.95, "credit_pct": 10.0, "jurisdiction": "Delaware", "measurement_window": "monthly"}'
+    json_schema:
+      type: object
+      required: ["uptime_pct", "credit_pct", "jurisdiction"]
+      properties:
+        uptime_pct: { type: number, minimum: 90, maximum: 100 }
+        credit_pct: { type: number, minimum: 0, maximum: 100 }
+        jurisdiction: { type: string }
+        measurement_window: { type: string }
+    constraints:
+      check_pii: true
+    tags: ["json", "legal", "extraction"]
+
+  - id: json-005
+    input: "Extract Kubernetes alert payload as JSON: 'Pod payments-api-7f8b9 in namespace prod OOMKilled 4 times with memory limit 512Mi.'"
+    expected_output: '{"pod": "payments-api-7f8b9", "namespace": "prod", "reason": "OOMKilled", "restart_count": 4, "memory_limit": "512Mi"}'
+    json_schema:
+      type: object
+      required: ["pod", "namespace", "reason", "restart_count"]
+      properties:
+        pod: { type: string }
+        namespace: { type: string }
+        reason: { type: string }
+        restart_count: { type: integer, minimum: 0 }
+        memory_limit: { type: string }
+    constraints:
+      check_pii: true
+    tags: ["json", "sre", "extraction"]
+
+  - id: json-006
+    input: "Parse product review sentiment as JSON: 'Fast shipping and solid build quality, though battery life is shorter than advertised (4/5 stars).'"
+    expected_output: '{"sentiment": "positive", "rating": 4, "pros": ["fast shipping", "solid build quality"], "cons": ["shorter battery life"]}'
+    json_schema:
+      type: object
+      required: ["sentiment", "rating", "pros", "cons"]
+      properties:
+        sentiment: { type: string, enum: ["positive", "neutral", "negative", "mixed"] }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        pros: { type: array, items: { type: string } }
+        cons: { type: array, items: { type: string } }
+    constraints:
+      check_pii: true
+    tags: ["json", "nlp", "classification"]
+
+  - id: json-007
+    input: "Extract security finding as JSON: 'CVE-2025-11042 (CVSS 8.8 High) affects nginx-ingress 1.9.1; upgrade to 1.9.4 immediately.'"
+    expected_output: '{"cve_id": "CVE-2025-11042", "cvss_score": 8.8, "severity": "HIGH", "affected_package": "nginx-ingress", "fixed_version": "1.9.4"}'
+    json_schema:
+      type: object
+      required: ["cve_id", "cvss_score", "severity", "affected_package", "fixed_version"]
+      properties:
+        cve_id: { type: string, pattern: "^CVE-\\d{4}-\\d+$" }
+        cvss_score: { type: number, minimum: 0, maximum: 10 }
+        severity: { type: string, enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"] }
+        affected_package: { type: string }
+        fixed_version: { type: string }
+    constraints:
+      check_pii: true
+    tags: ["json", "security", "extraction"]
+
+  - id: json-008
+    input: "Parse purchase order line items as JSON: 'PO-5521: 3x A100 Server Nodes at $28000 each and 10x InfiniBand Cables at $180 each.'"
+    expected_output: '{"po_number": "PO-5521", "items": [{"name": "A100 Server Nodes", "quantity": 3, "unit_price": 28000}, {"name": "InfiniBand Cables", "quantity": 10, "unit_price": 180}], "total_usd": 85800}'
+    json_schema:
+      type: object
+      required: ["po_number", "items", "total_usd"]
+      properties:
+        po_number: { type: string }
+        total_usd: { type: number, minimum: 0 }
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: ["name", "quantity", "unit_price"]
+            properties:
+              name: { type: string }
+              quantity: { type: integer, minimum: 1 }
+              unit_price: { type: number, minimum: 0 }
+    constraints:
+      check_pii: true
+    tags: ["json", "finance", "nested"]
+
+  - id: json-009
+    input: "Extract experiment metrics as JSON: 'Run exp-742 achieved validation F1 0.914, p95 latency 142ms, and cost $0.0012 per query on dataset rag-v2.'"
+    expected_output: '{"run_id": "exp-742", "dataset": "rag-v2", "metrics": {"f1": 0.914, "p95_latency_ms": 142, "cost_usd": 0.0012}}'
+    json_schema:
+      type: object
+      required: ["run_id", "dataset", "metrics"]
+      properties:
+        run_id: { type: string }
+        dataset: { type: string }
+        metrics:
+          type: object
+          required: ["f1", "p95_latency_ms", "cost_usd"]
+          properties:
+            f1: { type: number, minimum: 0, maximum: 1 }
+            p95_latency_ms: { type: number, minimum: 0 }
+            cost_usd: { type: number, minimum: 0 }
+    constraints:
+      check_pii: true
+    tags: ["json", "mlops", "nested"]
+
+  - id: json-010
+    input: "Extract meeting action items as JSON: 'Marcus to migrate embeddings by 2026-03-01; Priya to update CI gate thresholds by 2026-03-05.'"
+    expected_output: '{"action_items": [{"owner": "Marcus", "task": "migrate embeddings", "due_date": "2026-03-01"}, {"owner": "Priya", "task": "update CI gate thresholds", "due_date": "2026-03-05"}]}'
+    json_schema:
+      type: object
+      required: ["action_items"]
+      properties:
+        action_items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: ["owner", "task", "due_date"]
+            properties:
+              owner: { type: string }
+              task: { type: string }
+              due_date: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+    constraints:
+      check_pii: true
+    tags: ["json", "productivity", "nested"]
+
+  - id: json-011
+    input: "Extract API deprecation notice as JSON: 'Endpoint /v1/completions is deprecated effective 2026-04-01 and will sunset on 2026-10-01; migrate to /v2/chat.'"
+    expected_output: '{"endpoint": "/v1/completions", "deprecated_on": "2026-04-01", "sunset_on": "2026-10-01", "replacement": "/v2/chat"}'
+    json_schema:
+      type: object
+      required: ["endpoint", "deprecated_on", "sunset_on", "replacement"]
+      properties:
+        endpoint: { type: string }
+        deprecated_on: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        sunset_on: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        replacement: { type: string }
+    constraints:
+      check_pii: true
+    tags: ["json", "api", "extraction"]
+
+  - id: json-012
+    input: "Parse feature flag rollout config as JSON: 'Enable hybrid_reranker_v2 for 25% of enterprise_tenants with fallback_enabled true.'"
+    expected_output: '{"flag_name": "hybrid_reranker_v2", "rollout_pct": 25, "target_segment": "enterprise_tenants", "fallback_enabled": true}'
+    json_schema:
+      type: object
+      required: ["flag_name", "rollout_pct", "target_segment", "fallback_enabled"]
+      properties:
+        flag_name: { type: string }
+        rollout_pct: { type: integer, minimum: 0, maximum: 100 }
+        target_segment: { type: string }
+        fallback_enabled: { type: boolean }
+    constraints:
+      check_pii: true
+    tags: ["json", "platform", "config"]
